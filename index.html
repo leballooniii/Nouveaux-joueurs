@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Site Tutoriels NationsGlory</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; }
+    header { background-color: #333; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; flex: 1; text-align: center; }
+    .container { display: flex; flex: 1; overflow: hidden; }
+    nav { background-color: #f4f4f4; width: 250px; padding: 10px; transition: transform 0.3s ease; transform: translateX(-100%); height: 100%; overflow-y: auto; position: relative; z-index: 10; }
+    nav.visible { transform: translateX(0); }
+    main { flex: 1; padding: 20px; overflow-y: auto; }
+    button { padding: 5px 10px; cursor: pointer; }
+    .admin-panel { background-color: #fffae6; padding: 10px; margin-top: 20px; display: none; border: 1px solid #ccc; }
+    .category { margin-bottom: 10px; }
+    .category h3 { margin: 5px 0; }
+    .category button { display: block; margin-bottom: 5px; width: 100%; text-align: left; }
+    .add-category, .add-tutorial { background-color: #ddd; border: none; padding: 5px; cursor: pointer; width: 100%; margin-top: 5px; }
+    #loginModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:20; align-items:center; justify-content:center; }
+    #loginModal .box { background:#fff; padding:20px; max-width:300px; margin:auto; border-radius:5px; }
+</style>
+</head>
+<body>
+<header>
+    <button id="menuBtn">☰ Menu</button>
+    <h1>NationsGlory - Tutoriels</h1>
+    <button id="loginBtn">Connexion admin</button>
+</header>
+<div class="container">
+    <nav id="sidebar"></nav>
+    <main>
+        <div id="contentArea">
+            <h2>Bienvenue</h2>
+            <p>Sélectionnez un tutoriel dans le menu pour commencer.</p>
+        </div>
+
+        <div class="admin-panel" id="adminPanel">
+            <h3>Mode édition</h3>
+            <label>Titre : <input type="text" id="editTitle"></label><br><br>
+            <label>Contenu : <textarea id="editContent" rows="5" cols="50"></textarea></label><br><br>
+            <button id="saveBtn">Enregistrer</button>
+        </div>
+    </main>
+</div>
+
+<div id="loginModal">
+    <div class="box">
+        <h3>Connexion Admin</h3>
+        <input type="text" id="username" placeholder="Identifiant"><br><br>
+        <input type="password" id="password" placeholder="Code"><br><br>
+        <button id="confirmLogin">Se connecter</button>
+        <button id="cancelLogin">Annuler</button>
+    </div>
+</div>
+
+<script>
+    let adminUser = "sval@bard*1234#admin";
+    let adminPass = "1234svalbardadminuser";
+    let isAdmin = false;
+    let categories = JSON.parse(localStorage.getItem("categories")) || [
+        {
+            name: "Base du jeu",
+            tutorials: [
+                { title: "Créer son pays", content: "Voici comment créer un pays..." },
+                { title: "Faire de l'argent", content: "Voici comment gagner de l'argent..." }
+            ]
+        },
+        {
+            name: "Avancé",
+            tutorials: [
+                { title: "Devenir indépendant", content: "Voici comment devenir indépendant..." }
+            ]
+        }
+    ];
+    let currentTuto = null;
+
+    function renderSidebar() {
+        let sidebar = document.getElementById('sidebar');
+        sidebar.innerHTML = "";
+        categories.forEach((cat, catIndex) => {
+            let catDiv = document.createElement("div");
+            catDiv.className = "category";
+            let h3 = document.createElement("h3");
+            h3.innerText = cat.name;
+            catDiv.appendChild(h3);
+            cat.tutorials.forEach((tuto, tutoIndex) => {
+                let btn = document.createElement("button");
+                btn.innerText = tuto.title;
+                btn.addEventListener("click", () => {
+                    showTuto(catIndex, tutoIndex);
+                    document.getElementById('sidebar').classList.remove('visible');
+                });
+                catDiv.appendChild(btn);
+            });
+            if (isAdmin) {
+                let addTutoBtn = document.createElement("button");
+                addTutoBtn.innerText = "+ Ajouter un tutoriel";
+                addTutoBtn.className = "add-tutorial";
+                addTutoBtn.addEventListener("click", () => addTutorial(catIndex));
+                catDiv.appendChild(addTutoBtn);
+            }
+            sidebar.appendChild(catDiv);
+        });
+        if (isAdmin) {
+            let addBtn = document.createElement("button");
+            addBtn.innerText = "+ Ajouter une catégorie";
+            addBtn.className = "add-category";
+            addBtn.addEventListener("click", addCategory);
+            sidebar.appendChild(addBtn);
+        }
+    }
+
+    function showTuto(catIndex, tutoIndex) {
+        currentTuto = { catIndex, tutoIndex };
+        let tuto = categories[catIndex].tutorials[tutoIndex];
+        document.getElementById("contentArea").innerHTML = `
+            <h2>${tuto.title}</h2>
+            <p>${tuto.content}</p>
+        `;
+        if (isAdmin) {
+            document.getElementById('adminPanel').style.display = 'block';
+            document.getElementById('editTitle').value = tuto.title;
+            document.getElementById('editContent').value = tuto.content;
+        }
+    }
+
+    function addCategory() {
+        let name = prompt("Nom de la nouvelle catégorie :");
+        if (name) {
+            categories.push({ name, tutorials: [] });
+            saveCategories();
+            renderSidebar();
+        }
+    }
+
+    function addTutorial(catIndex) {
+        let title = prompt("Titre du tutoriel :");
+        if (title) {
+            let content = prompt("Contenu du tutoriel :") || "";
+            categories[catIndex].tutorials.push({ title, content });
+            saveCategories();
+            renderSidebar();
+        }
+    }
+
+    function saveCategories() {
+        localStorage.setItem("categories", JSON.stringify(categories));
+    }
+
+    function saveChanges() {
+        if (currentTuto) {
+            let { catIndex, tutoIndex } = currentTuto;
+            categories[catIndex].tutorials[tutoIndex].title = document.getElementById('editTitle').value;
+            categories[catIndex].tutorials[tutoIndex].content = document.getElementById('editContent').value;
+            saveCategories();
+            renderSidebar();
+            alert("Modifications enregistrées");
+        }
+    }
+
+    document.getElementById('menuBtn').addEventListener("click", () => {
+        document.getElementById('sidebar').classList.toggle('visible');
+    });
+
+    document.getElementById('loginBtn').addEventListener("click", () => {
+        document.getElementById('loginModal').style.display = 'flex';
+    });
+
+    document.getElementById('cancelLogin').addEventListener("click", () => {
+        document.getElementById('loginModal').style.display = 'none';
+    });
+
+    document.getElementById('confirmLogin').addEventListener("click", () => {
+        let user = document.getElementById('username').value;
+        let pass = document.getElementById('password').value;
+        if (user === adminUser && pass === adminPass) {
+            isAdmin = true;
+            document.getElementById('loginModal').style.display = 'none';
+            renderSidebar();
+            alert("Connecté en tant qu'admin");
+        } else {
+            alert("Identifiants incorrects");
+        }
+    });
+
+    document.getElementById('saveBtn').addEventListener("click", saveChanges);
+
+    window.onload = function() {
+        renderSidebar();
+    }
+</script>
+</body>
+</html>
